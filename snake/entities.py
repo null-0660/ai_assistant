@@ -1,7 +1,7 @@
 import random
 import math
+from collections import deque
 
-# Вектора направлений
 DIRS = {"UP": (0, -1), "DOWN": (0, 1), "LEFT": (-1, 0), "RIGHT": (1, 0)}
 OPPOSITE = {"UP": "DOWN", "DOWN": "UP", "LEFT": "RIGHT", "RIGHT": "LEFT"}
 
@@ -14,30 +14,28 @@ class Snake:
         self.color_head = color_head
         self.color_body = color_body
 
-    def move(self):
+    def move(self, COLS, ROWS, obstacles):
         if not self.alive: return
         dx, dy = DIRS[self.direction]
         head_x, head_y = self.body[0]
         new_head = (head_x + dx, head_y + dy)
 
-        # Проверка стен
-        if not (0 <= new_head[0] < 32 and 0 <= new_head[1] < 24): # COLS, ROWS
-            self.alive = False
-            return
-
-        # Проверка себя
-        if new_head in self.body[:-1]:
-            self.alive = False
-            return
+        if not (0 <= new_head[0] < COLS and 0 <= new_head[1] < ROWS):
+            self.alive = False; return
+        if new_head in self.body[:-1] or new_head in obstacles:
+            self.alive = False; return
 
         self.body.insert(0, new_head)
-        if not self.grow:
-            self.body.pop()
-        else:
-            self.grow = False
+        if not self.grow: self.body.pop()
+        else: self.grow = False
 
-    def eat(self):
-        self.grow = True
+    def eat(self, food_list):
+        head = self.body[0]
+        if head in food_list:
+            food_list.remove(head)
+            self.grow = True
+            return True
+        return False
 
     def change_dir(self, new_dir):
         if new_dir != OPPOSITE[self.direction]:
@@ -45,42 +43,53 @@ class Snake:
 
 
 class Bot(Snake):
-    """Умный бот, который ищет еду и избегает смерти."""
-    def __init__(self, x, y, color_head, color_body, target_food):
+    def __init__(self, x, y, color_head, color_body):
         super().__init__(x, y, color_head, color_body)
-        self.target_food = target_food
 
-    def think(self):
-        """Выбор направления на основе BFS (поиск пути)."""
-        if not self.alive: return
+    def think(self, COLS, ROWS, foods, obstacles):
+        """Умный ИИ с BFS: ищет путь к ближайшей еде, избегая препятствий."""
+        if not self.alive or not foods: return
 
         head = self.body[0]
-        target = self.target_food
+        # Ищем ближайшую еду
+        target = min(foods, key=lambda f: abs(f[0]-head[0]) + abs(f[1]-head[1]))
 
-        # Простой алгоритм: если еда слева — идем влево, и т.д.
-        # (Для сложного ИИ тут должен быть BFS, но для 3 коммита хватит и этого)
-        dx = target[0] - head[0]
-        dy = target[1] - head[1]
+        # BFS
+        queue = deque([(head, [])])
+        visited = set([head])
 
-        best_dir = None
-        min_dist = 9999
+        while queue:
+            (cx, cy), path = queue.popleft()
+            if (cx, cy) == target:
+                if path:
+                    next_step = path[0]
+                    dx = next_step[0] - head[0]
+                    dy = next_step[1] - head[1]
+                    for d_name, (ddx, ddy) in DIRS.items():
+                        if (ddx, ddy) == (dx, dy):
+                            self.change_dir(d_name)
+                            return
 
-        # Пробуем все направления, кроме разворота
-        for d_name, d_vec in DIRS.items():
+            for d_name, (dx, dy) in DIRS.items():
+                nx, ny = cx + dx, cy + dy
+                if (nx, ny) in visited: continue
+                if not (0 <= nx < COLS and 0 <= ny < ROWS): continue
+                
+                # Не врезаемся в себя и препятствия
+                if (nx, ny) in self.body[:-1] or (nx, ny) in obstacles: continue
+
+                # Ограничиваем глубину поиска для скорости
+                if len(path) > 15: continue
+
+                visited.add((nx, ny))
+                queue.append(((nx, ny), path + [(nx, ny)]))
+
+        # Если путь не найден — идем в случайную безопасную сторону
+        safe_dirs = []
+        for d_name, (dx, dy) in DIRS.items():
             if d_name == OPPOSITE[self.direction]: continue
-            
-            new_x = head[0] + d_vec[0]
-            new_y = head[1] + d_vec[1]
-
-            # Проверка безопасности (стены + себя)
-            if not (0 <= new_x < 32 and 0 <= new_y < 24): continue
-            if (new_x, new_y) in self.body[:-1]: continue
-
-            # Оценка расстояния до еды
-            dist = abs(target[0] - new_x) + abs(target[1] - new_y)
-            if dist < min_dist:
-                min_dist = dist
-                best_dir = d_name
-
-        if best_dir:
-            self.change_dir(best_dir)
+            nx, ny = head[0] + dx, head[1] + dy
+            if 0 <= nx < COLS and 0 <= ny < ROWS and (nx, ny) not in self.body[:-1] and (nx, ny) not in obstacles:
+                safe_dirs.append(d_name)
+        if safe_dirs:
+            self.change_dir(random.choice(safe_dirs))
