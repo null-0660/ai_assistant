@@ -18,18 +18,12 @@ current_menu_idx = 0
 in_shop = False
 shop = Shop(SKINS)
 
-# Частицы
 particles = []
 def spawn_particles(x, y, color):
     for _ in range(10):
-        particles.append({
-            "x": x, "y": y,
-            "vx": random.uniform(-100, 100),
-            "vy": random.uniform(-100, 100),
-            "life": random.uniform(0.3, 0.6),
-            "age": 0,
-            "color": color
-        })
+        particles.append({"x": x, "y": y, "vx": random.uniform(-100, 100),
+                          "vy": random.uniform(-100, 100), "life": random.uniform(0.3, 0.6),
+                          "age": 0, "color": color})
 
 def update_particles(dt):
     for p in particles:
@@ -47,15 +41,13 @@ def draw_particles():
 def draw_menu():
     screen.fill(BG)
     draw_text(screen, "🐍 ЗМЕЙКА 2.0", 48, W//2, 60, (100, 255, 100))
-    
-    # Монеты
     draw_text(screen, f"🪙 {shop.coins}", 24, W - 80, 20, (255, 215, 0))
 
     if in_shop:
         draw_text(screen, "МАГАЗИН СКИНОВ", 36, W//2, 120, (255, 200, 100))
         for i, skin in enumerate(SKINS):
             col = (255, 255, 100) if i == shop.selected else (150, 150, 150)
-            draw_text(screen, f"{skin['name']} — 100 🪙", 24, W//2, 200 + i*50, col)
+            draw_text(screen, f"{skin['name']} — 50 🪙", 24, W//2, 200 + i*50, col)
         draw_text(screen, "Enter — купить/надеть", 20, W//2, 450, (200,200,200))
         draw_text(screen, "ESC — Назад", 20, W//2, 500, (200,200,200))
     else:
@@ -65,8 +57,7 @@ def draw_menu():
             draw_text(screen, f"{mode.name}", 28, W//2, 200 + i*50, col)
         
         draw_text(screen, MODES[current_menu_idx].desc, 18, W//2, 450, (200, 200, 200))
-        draw_text(screen, "Нажми ПРОБЕЛ чтобы играть", 20, W//2, 500)
-        draw_text(screen, "S — Магазин скинов", 18, W//2, 550, (150, 200, 255))
+        draw_text(screen, "ПРОБЕЛ — играть | S — магазин", 20, W//2, 500)
     
     pygame.display.flip()
 
@@ -79,8 +70,14 @@ def start_game(mode):
     if isinstance(mode, BattleMode):
         for i in range(3):
             bots.append(Bot(25, 5+i*5, (255, 50, 50), (150, 20, 20)))
+    elif isinstance(mode, CaptureMode):
+        bots.append(Bot(25, 20, (255, 50, 50), (150, 20, 20)))
     
-    mode.foods = [(10, 10), (20, 15), (15, 20)]
+    # Спавн еды
+    mode.foods = [(random.randint(1, COLS-2), random.randint(1, ROWS-2)) for _ in range(5)]
+    mode.player_tiles.clear()
+    mode.bot_tiles.clear()
+    
     running = True
     game_over = False
     score = 0
@@ -101,7 +98,6 @@ def start_game(mode):
                     if e.key == pygame.K_r: start_game(mode)
 
         if not game_over:
-            # Логика движения
             if pygame.time.get_ticks() % 100 < 20:
                 obstacles = set(mode.walls) if isinstance(mode, ArenaMode) else set()
                 for bot in bots:
@@ -126,7 +122,6 @@ def start_game(mode):
 
         update_particles(dt)
         
-        # Рисование
         screen.fill(BG)
         for x in range(0, W, CELL): pygame.draw.line(screen, (30,30,45), (x,0), (x,H))
         for y in range(0, H, CELL): pygame.draw.line(screen, (30,30,45), (0,y), (W,y))
@@ -166,7 +161,9 @@ while True:
         if e.type == pygame.KEYDOWN:
             if in_shop:
                 if e.key == pygame.K_ESCAPE: in_shop = False
-                if e.key == pygame.K_RETURN: shop.buy(shop.selected)
+                if e.key == pygame.K_RETURN: 
+                    if shop.buy(shop.selected):
+                        print("Куплено!")
                 if e.key == pygame.K_UP: shop.selected = (shop.selected - 1) % len(SKINS)
                 if e.key == pygame.K_DOWN: shop.selected = (shop.selected + 1) % len(SKINS)
             else:

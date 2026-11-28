@@ -2,18 +2,18 @@ import pygame
 import os
 import json
 
-HIGHSCORE_FILE = "snake_data.json"
+DATA_FILE = os.path.join(os.path.dirname(__file__), "snake_data.json")
 
 def load_data():
-    if os.path.exists(HIGHSCORE_FILE):
+    if os.path.exists(DATA_FILE):
         try:
-            with open(HIGHSCORE_FILE, "r") as f:
+            with open(DATA_FILE, "r") as f:
                 return json.load(f)
         except: pass
-    return {"highscore": 0, "coins": 0, "skin": 0}
+    return {"highscore": 0, "coins": 100, "skin": 0} # Стартовые 100 монет
 
 def save_data(data):
-    with open(HIGHSCORE_FILE, "w") as f:
+    with open(DATA_FILE, "w") as f:
         json.dump(data, f)
 
 def draw_text(screen, text, size, x, y, color=(255, 255, 255)):
@@ -24,18 +24,21 @@ def draw_text(screen, text, size, x, y, color=(255, 255, 255)):
 class Shop:
     def __init__(self, skins):
         self.skins = skins
-        self.selected = load_data().get("skin", 0)
-        self.coins = load_data().get("coins", 0)
+        data = load_data()
+        self.selected = data.get("skin", 0)
+        self.coins = data.get("coins", 100)
         
     def buy(self, idx):
-        if self.selected == idx: return
-        if self.coins >= 100: # Цена 100 монет
+        if self.selected == idx: return False
+        if self.coins >= 50:
             self.selected = idx
-            self.coins -= 100
+            self.coins -= 50
             data = load_data()
             data["coins"] = self.coins
             data["skin"] = idx
             save_data(data)
+            return True
+        return False
 
     def add_coins(self, amount):
         self.coins += amount

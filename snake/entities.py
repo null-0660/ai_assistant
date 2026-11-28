@@ -47,14 +47,10 @@ class Bot(Snake):
         super().__init__(x, y, color_head, color_body)
 
     def think(self, COLS, ROWS, foods, obstacles):
-        """Умный ИИ с BFS: ищет путь к ближайшей еде, избегая препятствий."""
         if not self.alive or not foods: return
-
         head = self.body[0]
-        # Ищем ближайшую еду
         target = min(foods, key=lambda f: abs(f[0]-head[0]) + abs(f[1]-head[1]))
 
-        # BFS
         queue = deque([(head, [])])
         visited = set([head])
 
@@ -69,22 +65,16 @@ class Bot(Snake):
                         if (ddx, ddy) == (dx, dy):
                             self.change_dir(d_name)
                             return
-
             for d_name, (dx, dy) in DIRS.items():
                 nx, ny = cx + dx, cy + dy
                 if (nx, ny) in visited: continue
                 if not (0 <= nx < COLS and 0 <= ny < ROWS): continue
-                
-                # Не врезаемся в себя и препятствия
                 if (nx, ny) in self.body[:-1] or (nx, ny) in obstacles: continue
-
-                # Ограничиваем глубину поиска для скорости
-                if len(path) > 15: continue
-
+                if len(path) > 10: continue # Ограничение для скорости
                 visited.add((nx, ny))
                 queue.append(((nx, ny), path + [(nx, ny)]))
 
-        # Если путь не найден — идем в случайную безопасную сторону
+        # Если путь не найден, идём в безопасную сторону
         safe_dirs = []
         for d_name, (dx, dy) in DIRS.items():
             if d_name == OPPOSITE[self.direction]: continue
