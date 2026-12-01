@@ -15,6 +15,7 @@ class Snake:
         self.grow = 0
         self.move_timer = 0
         self.move_delay = 0.12
+        self.is_bot = False
 
     def change_dir(self, new_dir):
         if new_dir != OPPOSITE[self.dir]:
@@ -40,19 +41,44 @@ class Snake:
                     self.body.pop()
 
     def get_screen_points(self):
-        """Возвращает интерполированные пиксельные координаты сегментов."""
         pts = []
         t = self.move_timer / self.move_delay
         hx, hy = self.body[0]
         dx, dy = DIRS[self.dir]
         
-        # Голова (интерполяция от текущей к следующей клетке)
         px = (hx - dx + dx * t) * CELL + CELL//2
         py = (hy - dy + dy * t) * CELL + CELL//2
         pts.append((px, py))
 
-        # Тело
         for i in range(1, len(self.body)):
             bx, by = self.body[i]
             pts.append((bx * CELL + CELL//2, by * CELL + CELL//2))
         return pts
+
+def bot_think(world, s):
+    if not s.alive or not world.foods: return
+    head = s.body[0]
+    target = min(world.foods, key=lambda f: abs(f[0]-head[0]) + abs(f[1]-head[1]))
+    
+    dx = target[0] - head[0]
+    dy = target[1] - head[1]
+    
+    best_dir = s.dir
+    if abs(dx) > abs(dy):
+        best_dir = "RIGHT" if dx > 0 else "LEFT"
+    else:
+        best_dir = "DOWN" if dy > 0 else "UP"
+        
+    ndx, ndy = DIRS[best_dir]
+    nx, ny = head[0] + ndx, head[1] + ndy
+    
+    if (nx, ny) in world.walls or not (0 <= nx < world.cols and 0 <= ny < world.rows) or (nx, ny) in s.body[:-1]:
+        for d in ["UP", "DOWN", "LEFT", "RIGHT"]:
+            if d == OPPOSITE[s.dir]: continue
+            ddx, ddy = DIRS[d]
+            tx, ty = head[0] + ddx, head[1] + ddy
+            if (tx, ty) not in world.walls and 0 <= tx < world.cols and 0 <= ty < world.rows and (tx, ty) not in s.body[:-1]:
+                s.change_dir(d)
+                return
+    else:
+        s.change_dir(best_dir)
