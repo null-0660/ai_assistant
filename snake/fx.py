@@ -28,12 +28,12 @@ class Camera:
 
     def update(self, target_x, target_y, map_w, map_h):
         if map_w * 32 < self.sw:
-            self.offset_x = (map_w * 32 - self.sw) // 2
+            self.offset_x = (self.sw - map_w * 32) // 2
         else:
             self.offset_x += (self.sw // 2 - target_x - self.offset_x) * 0.1
 
         if map_h * 32 < self.sh:
-            self.offset_y = (map_h * 32 - self.sh) // 2
+            self.offset_y = (self.sh - map_h * 32) // 2
         else:
             self.offset_y += (self.sh // 2 - target_y - self.offset_y) * 0.1
 
@@ -57,11 +57,15 @@ class Particles:
             "color": color, "life": life, "max_life": life, "kind": kind, "size": size
         })
 
+    def burst(self, x, y, color, count=20):
+        for _ in range(count):
+            self.add(x, y, color, random.uniform(50, 200), random.uniform(0.3, 0.8), size=random.randint(2, 6))
+
     def update(self, dt):
         for p in self.parts:
             p["x"] += p["vx"] * dt
             p["y"] += p["vy"] * dt
-            p["vy"] += 100 * dt # гравитация
+            p["vy"] += 100 * dt
             p["life"] -= dt
         self.parts = [p for p in self.parts if p["life"] > 0]
 
@@ -70,5 +74,4 @@ class Particles:
             alpha = int(255 * (p["life"] / p["max_life"]))
             sx, sy = cam.apply(p["x"], p["y"])
             if p["kind"] == "dot":
-                pygame.draw.circle(surf, p["color"], (sx, sy), p["size"] * alpha // 255)
-            # другие виды (ember, star) можно добавить по аналогии
+                pygame.draw.circle(surf, p["color"], (sx, sy), max(1, p["size"] * alpha // 255))
