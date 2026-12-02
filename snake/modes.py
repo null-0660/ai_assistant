@@ -7,10 +7,11 @@ from fx import Camera, Particles
 from render import draw_snake, draw_food, make_tile
 
 class World:
-    def __init__(self, skin, cols, rows):
+    def __init__(self, skin, cols, rows, theme="classic"):
         self.skin = skin
         self.cols = cols
         self.rows = rows
+        self.theme = theme
         self.snakes = []
         self.foods = []
         self.walls = set()
@@ -52,24 +53,22 @@ class World:
             
             hx, hy = s.body[0]
             
-            # Стены и границы
             if (hx, hy) in self.walls or not (0 <= hx < self.cols and 0 <= hy < self.rows):
                 s.alive = False
-                self.fx.add(hx*CELL, hy*CELL, (255,0,0), 200, 1.0, size=8)
+                self.fx.burst(hx*CELL, hy*CELL, (255,0,0), 30)
                 if s == self.player: 
                     self.cam.shake_t = 15
                     self.cam.shake_int = 10
                 continue
 
-            # Еда
             if (hx, hy) in self.foods:
                 self.foods.remove((hx, hy))
                 s.grow += 2
                 self.spawn_food()
-                self.fx.add(hx*CELL, hy*CELL, (255,200,0), 150, 0.5, size=5)
+                self.fx.burst(hx*CELL, hy*CELL, (255,200,0), 15)
 
     def draw(self, surf):
-        surf.fill(THEMES["classic"]["bg"])
+        surf.fill(THEMES[self.theme]["bg"])
         
         start_c = max(0, int(-self.cam.offset_x // CELL))
         end_c = min(self.cols, int((-self.cam.offset_x + 1280) // CELL + 1))
@@ -83,7 +82,7 @@ class World:
 
         for wx, wy in self.walls:
             sx, sy = self.cam.apply(wx*CELL, wy*CELL)
-            pygame.draw.rect(surf, (80,80,90), (sx, sy, CELL, CELL))
+            pygame.draw.rect(surf, THEMES[self.theme]["wall"], (sx, sy, CELL, CELL))
             pygame.draw.rect(surf, (50,50,60), (sx, sy, CELL, CELL), 2)
 
         for f in self.foods:
@@ -98,7 +97,7 @@ class World:
 
 class ClassicWorld(World):
     def __init__(self, skin):
-        super().__init__(skin, 40, 22)
+        super().__init__(skin, 40, 22, "classic")
         for x in range(self.cols):
             self.walls.add((x, 0)); self.walls.add((x, self.rows-1))
         for y in range(self.rows):
@@ -110,7 +109,7 @@ class ClassicWorld(World):
 
 class ArenaWorld(World):
     def __init__(self, skin):
-        super().__init__(skin, 60, 40)
+        super().__init__(skin, 60, 40, "arena")
         for _ in range(15):
             wx = random.randint(5, self.cols-10)
             wy = random.randint(5, self.rows-10)
@@ -123,11 +122,10 @@ class ArenaWorld(World):
 
 class CaptureWorld(World):
     def __init__(self, skin):
-        super().__init__(skin, 80, 50)
+        super().__init__(skin, 80, 50, "capture")
         self.player = Snake(10, 10, self.skin)
         self.place_snake(self.player, 10, 10)
         
-        # Добавляем бота
         bot = Snake(70, 40, SKINS[1])
         bot.is_bot = True
         self.place_snake(bot, 70, 40)
@@ -136,11 +134,10 @@ class CaptureWorld(World):
 
 class BattleWorld(World):
     def __init__(self, skin):
-        super().__init__(skin, 100, 64)
+        super().__init__(skin, 100, 64, "battle")
         self.player = Snake(50, 32, self.skin)
         self.place_snake(self.player, 50, 32)
         
-        # Добавляем 3-х ботов
         for i in range(3):
             bot = Snake(20 + i*20, 10, SKINS[(i+1)%len(SKINS)])
             bot.is_bot = True
