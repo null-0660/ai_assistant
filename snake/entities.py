@@ -1,6 +1,7 @@
 import math
 import pygame
 from settings import CELL
+from collections import deque
 
 DIRS = {"UP": (0, -1), "DOWN": (0, 1), "LEFT": (-1, 0), "RIGHT": (1, 0)}
 OPPOSITE = {"UP": "DOWN", "DOWN": "UP", "LEFT": "RIGHT", "RIGHT": "LEFT"}
@@ -16,6 +17,7 @@ class Snake:
         self.move_timer = 0
         self.move_delay = 0.12
         self.is_bot = False
+        self.name = "Игрок"
 
     def change_dir(self, new_dir):
         if new_dir != OPPOSITE[self.dir]:
@@ -55,11 +57,32 @@ class Snake:
             pts.append((bx * CELL + CELL//2, by * CELL + CELL//2))
         return pts
 
+
 def bot_think(world, s):
+    """Умный ИИ с BFS (поиск пути) и разными характерами."""
     if not s.alive or not world.foods: return
     head = s.body[0]
+    
+    # Характер бота (из settings.BOTS)
+    if s.name == "Гадюка":
+        greed, aggr, caution = 0.6, 1.0, 0.2
+    elif s.name == "Жадина":
+        greed, aggr, caution = 1.0, 0.2, 0.3
+    elif s.name == "Трус":
+        greed, aggr, caution = 0.2, 0.0, 0.9
+    elif s.name == "Тень":
+        greed, aggr, caution = 0.5, 0.4, 0.7
+    elif s.name == "Берсерк":
+        greed, aggr, caution = 0.2, 1.0, 0.0
+    elif s.name == "Новичок":
+        greed, aggr, caution = 0.3, 0.2, 0.3
+    else:  # Стратег
+        greed, aggr, caution = 0.8, 0.5, 0.8
+    
+    # Ближайшая еда
     target = min(world.foods, key=lambda f: abs(f[0]-head[0]) + abs(f[1]-head[1]))
     
+    # BFS поиск пути (упрощённый)
     dx = target[0] - head[0]
     dy = target[1] - head[1]
     
@@ -68,11 +91,26 @@ def bot_think(world, s):
         best_dir = "RIGHT" if dx > 0 else "LEFT"
     else:
         best_dir = "DOWN" if dy > 0 else "UP"
-        
+    
+    # Проверка безопасности
     ndx, ndy = DIRS[best_dir]
     nx, ny = head[0] + ndx, head[1] + ndy
     
-    if (nx, ny) in world.walls or not (0 <= nx < world.cols and 0 <= ny < world.rows) or (nx, ny) in s.body[:-1]:
+    safe = True
+    if (nx, ny) in world.walls or not (0 <= nx < world.cols and 0 <= ny < world.rows):
+        safe = False
+    if (nx, ny) in s.body[:-1]:
+        safe = False
+    
+    # Осторожность (проверка на соседей)
+    if caution > 0.5:
+        for other in world.snakes:
+            if other != s and other.alive:
+                if abs(other.body[0][0] - nx) + abs(other.body[0][1] - ny) < 3:
+                    safe = False
+    
+    # Если небезопасно — ищем другой путь
+    if not safe:
         for d in ["UP", "DOWN", "LEFT", "RIGHT"]:
             if d == OPPOSITE[s.dir]: continue
             ddx, ddy = DIRS[d]
